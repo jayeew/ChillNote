@@ -1,8 +1,8 @@
 {
   "name": "制冷空调词汇学习",
   "appid": "__UNI__CHILLNOTE",
-  "versionName": "1.0.0",
-  "versionCode": "100",
+  "versionName": "1.1.0",
+  "versionCode": "110",
   "mp-weixin": {
     "appid": "wxef25b1930a23806d",
     "setting": {

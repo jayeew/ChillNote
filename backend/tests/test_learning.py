@@ -266,3 +266,40 @@ def test_editorial_snapshot(client):
         result["questions"][0]["correct"]
         and result["questions"][0]["explain"] == question["explanation"]
     )
+
+
+def test_offline_replay_is_atomic_and_account_bound(client):
+    owner = client.get("/api/overview").json()["offlineOwner"]
+    import time
+
+    stamp = int((time.time() - 2 * 86400) * 1000)
+    actions = [
+        dict(id="device-event-001", kind="study", wid="HVAC-0001", grade=2, at=stamp),
+        dict(
+            id="device-event-002",
+            kind="spelling",
+            wid="HVAC-0001",
+            answer="incorrect",
+            at=stamp,
+        ),
+    ]
+    url = "/api/offline/sync"
+    assert (
+        client.post(url, json=dict(owner="another", actions=actions)).status_code == 409
+    )
+    invalid = dict(actions[1], wid="missing")
+    assert (
+        client.post(
+            url, json=dict(owner=owner, actions=[actions[0], invalid])
+        ).status_code
+        == 400
+    )
+    assert client.get("/api/overview").json()["total"] == 0
+    for _ in range(2):
+        assert client.post(url, json=dict(owner=owner, actions=actions)).json()[
+            "accepted"
+        ] == [a["id"] for a in actions]
+    o = client.get("/api/overview").json()
+    assert o["total"] == 1 and len(o["history"]) == 1
+    assert o["wrong"][0]["count"] == 1 and o["todayAccuracy"] is None
+    assert o["history"][0]["day"] in o["activity"]

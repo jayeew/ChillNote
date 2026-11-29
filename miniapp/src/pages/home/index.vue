@@ -9,6 +9,9 @@
     />
     <view class="body">
       <Status />
+      <view class="card between" @tap="go('offline')"
+        ><text>离线学习与练习</text><text class="green">发音缓存 ›</text></view
+      >
       <template v-if="o">
         <view class="card fluid-section">
           <Heading
@@ -98,6 +101,7 @@ function open(kind: string) {
   else go("study", { kind });
 }
 function start() {
+  if (s.error) return go("offline");
   if (o.value) {
     const t = tasks.find((t) => o.value.left[t[0]]);
     if (t) open(t[0]);

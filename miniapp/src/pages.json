@@ -43,6 +43,10 @@
       }
     },
     {
+      "path": "pages/offline/index",
+      "style": { "navigationBarTitleText": "离线学习", "navigationBarBackgroundColor": "#eff7f3", "navigationBarTextStyle": "black" }
+    },
+    {
       "path": "pages/extra/index",
       "style": {
         "navigationStyle": "custom",

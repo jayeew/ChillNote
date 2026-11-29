@@ -1,10 +1,20 @@
 import { defineStore } from "pinia";
 import { onShow, onHide } from "@dcloudio/uni-app";
+import {
+  downloadAudio,
+  localAudio,
+  saveWords,
+  setOwner,
+  syncPending,
+} from "./offline";
 import { ref } from "vue";
 let origin = import.meta.env.VITE_API_ORIGIN || "";
 // #ifdef MP-WEIXIN
 origin = origin || "http://127.0.0.1:8173";
 // #endif
+export function downloadVoices() {
+  return downloadAudio(origin);
+}
 export function asset(url: string) {
   return url?.startsWith("/media/") ? origin + url : url;
 }
@@ -95,10 +105,17 @@ export const useData = defineStore("learn", {
             : null,
         ]);
         this.o = o;
+        setOwner(o.offlineOwner || "");
+        void syncPending(api);
         if (cat) {
           this.catalogTime = Date.now();
           this.sources = cat.sources;
           this.words = cat.words;
+          try {
+            saveWords(cat.words);
+          } catch {
+            toast("手机空间不足，离线词库未更新");
+          }
           this.pairs = cat.pairs;
           this.abbr = cat.abbr;
           this.categoryArt = cat.categoryArt || {};
@@ -194,6 +211,8 @@ export async function play(url: string, speed = 1) {
 }
 export async function speak(w: any, kind: string) {
   try {
+    const cached = localAudio(w.id, kind);
+    if (cached) return play(cached, useData().o?.settings.speed || 1);
     const r = await api("/audio/" + w.id + "/" + kind);
     await play(r.url, useData().o?.settings.speed || 1);
   } catch (e: any) {

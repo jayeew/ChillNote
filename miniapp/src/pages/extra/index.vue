@@ -292,6 +292,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import { setOwner } from "../../offline";
 import { ref, computed, watch } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import {
@@ -372,6 +373,7 @@ function logout() {
     success: guarded(async (r: any) => {
       if (r.confirm) {
         await api("/logout", "POST");
+        setOwner("");
         uni.removeStorageSync("token");
         uni.removeStorageSync("activeExam");
         s.$reset();

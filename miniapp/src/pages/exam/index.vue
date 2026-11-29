@@ -7,6 +7,9 @@
     />
     <view class="body">
       <Status />
+      <view class="card between" @tap="go('offline', { mode: 'spelling' })"
+        >离线拼写练习 <text>进入 ›</text></view
+      >
       <view class="card fluid-section exam-main" v-if="s.o">
         <Heading
           icon="clipboard"
@@ -251,6 +254,7 @@ const s = useScreen(),
   seconds = ref(0);
 const labels: any = {
     daily: "每日小考",
+    offline: "离线拼写练习",
     topic: "专项练习",
     week: "周测验",
     custom: "自定义考试",

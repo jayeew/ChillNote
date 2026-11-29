@@ -1,5 +1,6 @@
 import os
-from datetime import date
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from hashlib import sha256
 from uuid import uuid4
 from sqlalchemy import select
@@ -19,6 +20,7 @@ from .db import (
     curated,
     content,
     engine,
+    events,
     exams,
     indexes,
     marks,
@@ -38,6 +40,7 @@ from .learning import (
     make_exam,
     media,
     overview,
+    record,
     public_exam,
     settings,
     study,
@@ -187,6 +190,73 @@ def pronunciation(
     if not url:
         raise HTTPException(404, "该发音暂未生成")
     return {"url": url}
+
+
+class OfflineAction(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9-]{12,48}$")
+    wid: str = Field(max_length=64)
+    at: int = Field(gt=0, le=4102444800000)
+    kind: Literal["study", "spelling"]
+    grade: Literal[0, 1, 2] = 0
+    answer: str = Field(default="", max_length=512)
+
+
+class OfflineBatch(BaseModel):
+    owner: str = Field(max_length=64)
+    actions: list[OfflineAction] = Field(min_length=1, max_length=50)
+
+
+@app.post("/api/offline/sync")
+def sync_offline(
+    batch: OfflineBatch, u=Depends(identity), c=Depends(db, scope="function")
+):
+    owner = sha256(u.encode()).hexdigest()
+    if owner != batch.owner:
+        raise HTTPException(409, "请切换回保存离线记录的账号")
+    for action in batch.actions:
+        sid = sha256((owner + ":" + action.id).encode()).hexdigest()[:40]
+        eid = sid + "-0"
+        if one(c, events, uid=u, id=eid):
+            continue
+        w = one(c, words, id=action.wid)
+        if not w:
+            raise HTTPException(400, "未知词条")
+        when = min(action.at / 1000, time.time())
+        day = (
+            datetime.fromtimestamp(when, timezone.utc)
+            .astimezone(ZoneInfo(c.info["study_zone"]))
+            .date()
+            .isoformat()
+        )
+        if action.kind == "study":
+            record(c, u, w["id"], action.grade, eid, "new", day=day)
+        else:
+            q = dict(
+                wid=w["id"],
+                type="拼写",
+                category=w["category"],
+                prompt=w["meaning"],
+                solution=w["term"],
+                choices=[],
+                answer=action.answer,
+                correct=None,
+                explain=w["note"],
+                audio="",
+                picture="",
+            )
+            exam = dict(
+                id=sid,
+                uid=u,
+                day=day,
+                mode="offline",
+                questions=[q],
+                cursor=0,
+                seconds=0,
+                done=1,
+            )
+            grade_question(c, u, exam, 0, day=day)
+            c.execute(exams.insert().values(**exam))
+    return {"accepted": [a.id for a in batch.actions]}
 
 
 class Prefs(BaseModel):

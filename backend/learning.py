@@ -139,10 +139,10 @@ def mastered(p, active):
     return p["stage"] == 5 and len(p["objective_days"]) >= 2 and p["wid"] not in active
 
 
-def record(c, u, wid, grade, eid, kind, objective=False, repeat=False):
+def record(c, u, wid, grade, eid, kind, objective=False, repeat=False, day=None):
     if one(c, events, id=eid, uid=u):
         return
-    d = today(c)
+    d = day or today(c)
     p = one(c, progress, uid=u, wid=wid)
     stage = p["stage"] if p else 0
     due = p["due"] if p else shift(d, 1)
@@ -150,7 +150,17 @@ def record(c, u, wid, grade, eid, kind, objective=False, repeat=False):
     days = set(p["objective_days"] if p else [])
     if objective and grade == 2:
         days.add(d)
-    if grade < 2 and not repeat:
+    newer = (
+        day
+        and c.execute(
+            select(events.c.id)
+            .where(events.c.uid == u, events.c.wid == wid, events.c.day > d)
+            .limit(1)
+        ).first()
+    )
+    if newer:
+        pass  # Keep the interval already scheduled by a later study day.
+    elif grade < 2 and not repeat:
         stage = max(0, stage - (2 - grade))
         due = shift(d, 1)
     elif grade == 2 and (not p or (due <= d and promoted != d)):
@@ -279,6 +289,7 @@ def overview(c, u):
         for r in rows(c, rewards, uid=u)
     ]
     return dict(
+        offlineOwner=sha256(u.encode()).hexdigest(),
         activeExams=[
             dict(
                 id=x["id"],
@@ -491,20 +502,27 @@ def public_exam(e):
     }
 
 
-def grade_question(c, u, e, i):
+def grade_question(c, u, e, i, day=None):
     q = e["questions"][i]
     if q["correct"] is not None:
         return
     ok = norm(q["answer"]) == norm(q["solution"])
     q["correct"] = ok
     record(
-        c, u, q["wid"], 2 if ok else 0, e["id"] + "-" + str(i), "exam", objective=True
+        c,
+        u,
+        q["wid"],
+        2 if ok else 0,
+        e["id"] + "-" + str(i),
+        "exam",
+        objective=True,
+        day=day,
     )
     keys = {"uid": u, "wid": q["wid"]}
     r = one(c, wrong, **keys)
     if not ok:
         hist = r["history"][:] if r else []
-        hist.append(dict(q, day=today(c)))
+        hist.append(dict(q, day=day or today(c)))
         put(
             c,
             wrong,
@@ -516,7 +534,7 @@ def grade_question(c, u, e, i):
             history=hist,
         )
     elif r and not r["cleared"]:
-        days = sorted(set(r["days"] + [today(c)]))
+        days = sorted(set(r["days"] + [day or today(c)]))
         streak = r["streak"] + 1
         put(
             c,
