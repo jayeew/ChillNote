@@ -1,0 +1,18 @@
+[Unit]
+Description=ChillNote learning API
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+User=ecs-user
+WorkingDirectory=/opt/chillnote
+EnvironmentFile=/etc/chillnote.env
+ExecStart=/opt/chillnote/.venv/bin/python -m uvicorn backend.api:app --host 127.0.0.1 --port 8173
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

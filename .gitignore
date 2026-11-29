@@ -1,0 +1,14 @@
+.env
+.venv/
+.runtime/
+**/node_modules/
+**/dist/
+**/__pycache__/
+.pytest_cache/
+data/mysql/
+data/*.db*
+*.log
+.ruff_cache/
+data/media/uploads/
+*.pem
+*.key

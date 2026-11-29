@@ -1,0 +1,96 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "首页"
+      }
+    },
+    {
+      "path": "pages/library/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "行业词库"
+      }
+    },
+    {
+      "path": "pages/review/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "复习"
+      }
+    },
+    {
+      "path": "pages/exam/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "每日小考"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/study/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "学习卡片"
+      }
+    },
+    {
+      "path": "pages/extra/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "学习手册"
+      }
+    }
+  ],
+  "globalStyle": {
+    "backgroundColor": "#edf6f2",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#525755",
+    "selectedColor": "#00885c",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "height": "56px",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "static/icons/home.png",
+        "selectedIconPath": "static/icons/home-on.png"
+      },
+      {
+        "pagePath": "pages/library/index",
+        "text": "词库",
+        "iconPath": "static/icons/library.png",
+        "selectedIconPath": "static/icons/library-on.png"
+      },
+      {
+        "pagePath": "pages/review/index",
+        "text": "复习",
+        "iconPath": "static/icons/review.png",
+        "selectedIconPath": "static/icons/review-on.png"
+      },
+      {
+        "pagePath": "pages/exam/index",
+        "text": "考试",
+        "iconPath": "static/icons/exam.png",
+        "selectedIconPath": "static/icons/exam-on.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "static/icons/profile.png",
+        "selectedIconPath": "static/icons/profile-on.png"
+      }
+    ]
+  }
+}
