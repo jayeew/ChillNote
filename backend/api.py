@@ -260,7 +260,7 @@ def sync_offline(
 
 
 class Prefs(BaseModel):
-    new: Literal[5, 10, 15, 20, 30] = 10
+    new: Literal[5, 10, 15, 20, 30] = 30
     review: Literal[0, 15, 30, 50] = 15
     accent: Literal["uk", "us"] = "uk"
     speed: Literal[0.75, 1, 1.25] = 1

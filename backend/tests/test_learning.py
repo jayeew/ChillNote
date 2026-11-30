@@ -50,7 +50,7 @@ def test_catalog_and_import(client):
     )
     plan = client.get("/api/overview").json()
     assert (
-        plan["left"] == dict(new=10, review=0, wrong=0, quiz=10)
+        plan["left"] == dict(new=30, review=0, wrong=0, quiz=10)
         and plan["accuracy"] is None
     )
     wid = plan["tasks"]["new"][0]
@@ -76,12 +76,12 @@ def test_day_plan_resume(client, monkeypatch):
     assert client.post("/api/study", json={"kind": "new"}).json() == res
     for i in range(1, len(res["queue"])):
         client.post(url, json=dict(cursor=i, grade=2))
-    assert client.get("/api/overview").json()["total"] == 10
+    assert client.get("/api/overview").json()["total"] == 30
     day[0] = "2026-12-02"
     o = client.get("/api/overview").json()
     assert (
         len(o["tasks"]["new"]) == 5
-        and len(o["tasks"]["review"]) == 10
+        and len(o["tasks"]["review"]) == 15
         and o["streak"] == 1
     )
 

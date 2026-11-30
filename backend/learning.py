@@ -32,7 +32,7 @@ from .db import (
 from .media import mapping
 
 DEFAULTS = {
-    "new": 10,
+    "new": 30,
     "review": 15,
     "accent": "uk",
     "speed": 1,
