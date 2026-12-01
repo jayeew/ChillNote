@@ -2,8 +2,8 @@
   <view class="screen screen-review">
     <Hero
       type="review"
-      title="高效复习，巩固每一个词！"
-      sub="智能安排复习计划，重点强化错题与薄弱词。"
+      title="词汇复习"
+
     />
     <view class="body">
       <Status />
@@ -12,7 +12,7 @@
           <Heading
             icon="clipboard"
             title="今日复习"
-            hint="❄ 智能复习 + 错题强化，记得更牢！"
+
           />
           <view class="row">
             <view class="reviewnums">
@@ -51,15 +51,12 @@
               <text class="reviewcta">
                 {{ o.left.review ? "开始智能复习" : "开始自由复习" }} ›
               </text>
-              <view class="muted">智能间隔 · 科学复习</view>
             </view>
             <view class="quick tone2" @tap="exam('wrong', 'wrong')">
               错词强化 ›
-              <view class="muted">集中攻克易错词</view>
             </view>
             <view class="quick tone3" @tap="go('study', { kind: 'favorite' })">
               收藏复习 ›
-              <view class="muted">复习我的收藏词</view>
             </view>
           </view>
         </view>
@@ -67,7 +64,7 @@
           <Heading
             icon="chart"
             title="复习进度与记忆计划"
-            hint="🌱 按记忆间隔安排复习"
+
           />
           <view class="between inset">
             <view class="row">
@@ -89,7 +86,7 @@
               </view>
             </view>
             <view>
-              <view>下次复习（智能间隔）</view>
+              <view>下次复习</view>
               <text class="tag">明天 · {{ o.tomorrow }} 个词</text>
             </view>
           </view>
@@ -121,7 +118,7 @@
           <Heading
             icon="layers"
             title="易混词辨析"
-            hint="区分易混词，避免再次出错！"
+
           />
           <view class="row">
             <image

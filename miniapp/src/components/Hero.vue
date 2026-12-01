@@ -15,7 +15,6 @@
       <Ico n="snow" :size="45" />
       <view>
         <view class="brandname">制冷空调词汇学习</view>
-        <view class="brandsub">工业冷水机 · 制冷 · 热泵 专业英语</view>
       </view>
     </view>
     <view class="greeting" :class="{ personal: type === 'profile' }">
@@ -26,7 +25,6 @@
       />
       <view>
         <view class="headline">{{ title }}</view>
-        <view class="subtitle">{{ sub }}</view>
       </view>
     </view>
     <view v-if="type === 'home'" class="herobtn primary" @tap="$emit('start')">
@@ -41,7 +39,6 @@ withDefaults(
   defineProps<{
     type: string;
     title: string;
-    sub: string;
     action?: string;
     avatar?: string;
     secondary?: boolean;

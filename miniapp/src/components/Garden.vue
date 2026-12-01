@@ -9,7 +9,7 @@
     <Heading
       icon="flower"
       title="我的学习小花园"
-      hint="用学习的坚持，让小花慢慢长大～"
+
     />
     <view class="gardenpanel">
       <view class="row">

@@ -3,7 +3,7 @@
     <Hero
       type="study"
       :title="titles[kind]"
-      sub="工业冷水机 · 制冷 · 热泵 专业英语"
+
       secondary
     />
     <view class="body">
@@ -35,14 +35,6 @@
                 {{ f.labels[f.values.indexOf(prefs[f.key])] }} ﹀
               </view>
             </picker>
-          </view>
-          <view class="listline between">
-            记忆模式
-            <switch
-              :checked="prefs.memory"
-              color="#168a61"
-              @change="prefs.memory = $event.detail.value"
-            />
           </view>
           <view class="listline between">
             积压时减少次日新词

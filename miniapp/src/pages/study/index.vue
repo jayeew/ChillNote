@@ -2,8 +2,8 @@
   <view class="screen screen-study">
     <Hero
       type="study"
-      :title="(s.o?.settings.name || '梦聪') + '，今天也要加油呀！'"
-      sub="每天记住几个单词，慢慢积累大大的进步。"
+      title="单词学习"
+
       secondary
     />
     <view class="body">
@@ -37,53 +37,19 @@
               <text>{{ w[k] }}</text>
               <view class="speaker"><Ico n="sound" :size="27" /></view>
             </view>
-            <view v-if="reveal" class="meaning">
+            <view class="meaning">
               <text>中文释义　</text>
-              {{ w.meaning }}
+              {{ reveal ? w.meaning : "*" }}
             </view>
           </view>
           <image v-if="reveal" class="machine" mode="aspectFit" :src="pic(w)" />
         </view>
-        <view v-if="!reveal" class="primary spaced" @tap="reveal = true">
-          揭晓释义
+        <MeaningSlider :key="w.id + '-' + (session?.cursor || 0)" :revealed="reveal" @reveal="reveal = true" />
+        <view class="inset">
+          <Heading icon="layers" title="专业释义" />
+          <view class="detailtext">{{ reveal ? w.note : "*" }}</view>
         </view>
-        <template v-else>
-          <view class="inset">
-            <Heading icon="layers" title="专业释义" />
-            <view class="detailtext">{{ w.note }}</view>
-          </view>
-          <view class="inset">
-            <Heading icon="notes" title="专业例句">
-              <view @tap="speak(w, 'example')"><Ico n="sound" /></view>
-            </Heading>
-            <view class="detailtext">
-              <text
-                v-for="(part, i) in exampleParts"
-                :key="i"
-                :class="{ highlight: part.match }"
-              >
-                {{ part.text }}
-              </text>
-            </view>
-            <view class="soft small spaced">
-              <text class="green">例句翻译　</text>
-              {{ w.zh }}
-            </view>
-          </view>
-          <view class="inset">
-            <Heading icon="book" title="同专题词汇" />
-            <view class="grid three">
-              <view
-                v-for="x in related"
-                :key="x.id"
-                class="related"
-                @tap="go('study', { id: x.id })"
-              >
-                {{ x.term }}
-                <view>{{ x.meaning }}</view>
-              </view>
-            </view>
-          </view>
+        <template v-if="reveal">
           <view class="actions">
             <view class="ghost" @tap="toggle">
               {{ s.fav(w.id) ? "★ 已收藏" : "☆ 收藏" }}
@@ -139,7 +105,6 @@ import {
   useScreen,
   api,
   guarded,
-  go,
   back,
   pic,
   speak,
@@ -148,6 +113,7 @@ import {
 } from "../../service";
 import Hero from "../../components/Hero.vue";
 import Heading from "../../components/Heading.vue";
+import MeaningSlider from "../../components/MeaningSlider.vue";
 import Ico from "../../components/Ico.vue";
 import Status from "../../components/Status.vue";
 import Encourage from "../../components/Encourage.vue";
@@ -156,32 +122,14 @@ const s = useScreen(),
   id = ref(""),
   kind = ref("new"),
   failure = ref(""),
-  reveal = ref(true),
+  reveal = ref(false),
   total = computed(() => new Set(session.value?.queue).size);
 const w = computed(() =>
     s.word(id.value || session.value?.queue[session.value.cursor]),
   ),
-  related = computed(() =>
-    s.words
-      .filter((x) => x.category === w.value?.category && x.id !== w.value?.id)
-      .slice(0, 3),
-  ),
   title = computed(() =>
     id.value ? "词条详情" : kind.value === "new" ? "今日新词学习" : "词汇复习",
   );
-const exampleParts = computed(() => {
-  if (!w.value) return [];
-  const en = w.value.en,
-    t = w.value.term;
-  const i = en.toLowerCase().indexOf(t.toLowerCase());
-  return i < 0
-    ? [{ text: en, match: false }]
-    : [
-        { text: en.slice(0, i), match: false },
-        { text: en.slice(i, i + t.length), match: true },
-        { text: en.slice(i + t.length), match: false },
-      ];
-});
 async function init() {
   try {
     failure.value = "";
@@ -189,7 +137,7 @@ async function init() {
     if (id.value) {
       if (!s.word(id.value)) throw Error("词条未找到");
     } else session.value = await api("/study", "POST", { kind: kind.value });
-    reveal.value = !!id.value || !s.o.settings.memory;
+    reveal.value = false;
   } catch (e: any) {
     failure.value = e.message;
   }
@@ -206,7 +154,7 @@ const toggle = guarded(() => s.toggle(w.value.id)),
       cursor: session.value.cursor,
       grade: v,
     });
-    reveal.value = !s.o.settings.memory;
+    reveal.value = false;
     await s.refresh();
     uni.pageScrollTo({ scrollTop: 0, duration: 0 });
   });
@@ -233,12 +181,6 @@ function writeNote() {
 }
 </script>
 <style scoped>
-.highlight {
-  background: #d9f5e5;
-  font-weight: 650;
-  color: #17553b;
-  border-radius: 8rpx;
-}
 .studyprogress {
   width: 42%;
   font-size: 20rpx;
@@ -292,16 +234,10 @@ function writeNote() {
   font-size: 17rpx;
   font-weight: 400;
 }
-.related,
 .rate {
   text-align: center;
   border-radius: 24rpx;
   padding: 9rpx 6rpx;
-}
-.related {
-  background: #dff5e9;
-  font-size: 17rpx;
-  overflow-wrap: anywhere;
 }
 .rate {
   font-size: 25rpx;

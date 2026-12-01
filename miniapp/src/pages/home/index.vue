@@ -3,7 +3,7 @@
     <Hero
       type="home"
       :title="(o?.settings.name || '梦聪') + '，今天也要加油呀！'"
-      sub="每天记住几个单词，慢慢积累大大的进步。"
+
       :action="allDone ? '继续自由学习' : '开启今日学习'"
       @start="start"
     />
@@ -17,7 +17,7 @@
           <Heading
             icon="clipboard"
             title="今日学习任务"
-            hint="❄ 围绕工业冷水机、制冷与热泵的核心词汇"
+
           />
           <view class="grid four">
             <view
@@ -40,7 +40,7 @@
           <Heading
             icon="chart"
             title="学习进度概览"
-            hint="🌱 坚持学习，词汇量不断提升！"
+
           />
           <view class="grid four">
             <view v-for="(v, i) in stats" :key="v[0]" class="stat">

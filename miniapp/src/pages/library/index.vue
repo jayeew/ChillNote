@@ -3,7 +3,7 @@
     <Hero
       type="library"
       title="行业词库"
-      :sub="'查词 · 学词 · 积累专业词汇，\n让制冷空调英语更简单！'"
+
     />
     <view class="body">
       <view class="searchbox">
@@ -38,7 +38,7 @@
           <Heading
             icon="layers"
             title="按主题分类学习"
-            hint="🌱 选择主题，系统掌握行业词汇"
+
           />
           <view class="grid three">
             <view

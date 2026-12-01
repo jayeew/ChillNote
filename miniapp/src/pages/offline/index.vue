@@ -38,18 +38,10 @@
           <view class="ghost" @tap="voice('uk')">▷ 英音</view>
           <view class="ghost" @tap="voice('us')">▷ 美音</view>
         </view>
-        <view v-if="!shown" class="primary spaced" @tap="shown = true"
-          >查看释义</view
-        >
-        <template v-else>
-          <view class="inset"
-            ><view class="bold">{{ word.meaning }}</view
-            ><text>{{ word.note }}</text></view
-          >
-          <view class="inset"
-            >{{ word.en }}<view class="muted">{{ word.zh }}</view
-            ><text class="green" @tap="voice('example')">▷ 例句发音</text></view
-          >
+        <view class="spaced">中文释义　{{ shown ? word.meaning : "*" }}</view>
+        <MeaningSlider :key="word.id" :revealed="shown" @reveal="shown = true" />
+        <view class="inset"><view class="bold">专业释义</view>{{ shown ? word.note : "*" }}</view>
+        <template v-if="shown">
           <view class="actions">
             <view
               v-for="(label, i) in ['不认识', '有印象', '认识']"
@@ -80,8 +72,7 @@
     <view class="card">
       <view class="sectiontitle">离线发音包</view>
       <view class="muted spaced"
-        >英音、美音和例句共 3,060 段，约 50
-        MB。可分批下载，已完成的包可直接播放。</view
+        >约 50 MB，支持断点续传。</view
       >
       <view class="ghost" @tap="audio">{{
         downloading ? "暂停下载" : "下载或续传发音包"
@@ -96,6 +87,7 @@
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import MeaningSlider from "../../components/MeaningSlider.vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import { api, downloadVoices, play, toast } from "../../service";
 import {

@@ -4,7 +4,7 @@
       type="profile"
       :avatar="asset(o?.settings.avatar)"
       :title="o?.settings.name || '梦聪'"
-      sub="每天进步一点点～"
+
     />
     <view class="body">
       <Status />
@@ -13,7 +13,7 @@
           <Heading
             icon="chart"
             title="我的学习数据"
-            hint="🌱 坚持学习，遇见更好的自己！"
+
           />
           <view class="grid four">
             <view
@@ -74,12 +74,6 @@
             {{ a[1] }} ›
           </view>
         </view>
-        <Encourage
-          title="嘉意专属留言"
-          :msg="
-            o.unlocked.filter((x) => x.kind === 'message').slice(-1)[0]?.body
-          "
-        />
         <Garden :peak="o.peak" />
         <view class="card between" @tap="extra('calendar')">
           <text>学习日历与专题进度</text>
@@ -99,7 +93,6 @@ import { useScreen, extra, pct, asset } from "../../service";
 import Ico from "../../components/Ico.vue";
 import Hero from "../../components/Hero.vue";
 import Heading from "../../components/Heading.vue";
-import Encourage from "../../components/Encourage.vue";
 import Garden from "../../components/Garden.vue";
 import Status from "../../components/Status.vue";
 const s = useScreen(),

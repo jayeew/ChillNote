@@ -3,7 +3,7 @@
     <Hero
       type="exam"
       title="每日小考"
-      sub="巩固专业词汇，检验学习效果，稳步提升！"
+
     />
     <view class="body">
       <Status />
@@ -14,7 +14,7 @@
         <Heading
           icon="clipboard"
           :title="setup ? '考试配置' : labels[e?.mode] || '每日小考'"
-          hint="❄ 制冷与热泵 · 专业词汇检测"
+
         />
         <view v-if="setup" class="inset stack">
           <view class="sectiontitle">{{ labels[mode] }}</view>
@@ -188,7 +188,7 @@
         <Heading
           icon="layers"
           title="更多考试模式"
-          hint="🌱 多种测验方式，满足不同学习需求"
+
         />
         <view class="grid three">
           <view
@@ -199,15 +199,6 @@
           >
             <Ico :n="['target', 'calendar', 'notes'][i]" :size="40" />
             <view class="bold">{{ labels[k] }} ›</view>
-            <text class="muted">
-              {{
-                [
-                  "按设备、系统、主题深入训练",
-                  "每周检测学习成果",
-                  "自由设置范围与题量",
-                ][i]
-              }}
-            </text>
           </view>
         </view>
       </view>
