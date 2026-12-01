@@ -17,6 +17,7 @@
     </el-card>
     <template v-else>
       <el-tabs v-model="pane">
+        <el-tab-pane label="用户使用统计" name="usage"><UsageStats v-if="pane === 'usage'" :request="req" /></el-tab-pane>
         <el-tab-pane label="专业词库" name="words">
           <el-input v-model="query" placeholder="搜索编号、术语、中文或专题" />
           <p>{{ filtered.length }} 个词条</p>
@@ -153,6 +154,7 @@
   </main>
 </template>
 <script setup lang="ts">
+import UsageStats from "./UsageStats.vue";
 import QuestionEditor from "./QuestionEditor.vue";
 import { ref, computed, watch } from "vue";
 import { ElMessage } from "element-plus";
@@ -163,7 +165,7 @@ const key = ref(""),
   msg = ref<any>(null),
   query = ref(""),
   page = ref(1),
-  pane = ref("words");
+  pane = ref("usage");
 const indexKind=ref('abbreviations'),indexQuery=ref(''),indexEdit=ref<any>(null)
 const indexFields=computed(()=>indexKind.value==='pairs'?['序号','辨析主题','术语 A','术语 B / C','如何区分','工程表达','相关词条 ID','来源编号']:['缩写或代号','英文术语','中文含义','英音','美音','词条 ID','专题'])
 const indexRows=computed(()=>(data.value?.indexes[indexKind.value]||[]).map((arr:any[],position:number)=>({arr,position})).filter((r:any)=>r.arr.join(' ').toLowerCase().includes(indexQuery.value.toLowerCase())))

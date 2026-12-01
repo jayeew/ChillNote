@@ -1,9 +1,9 @@
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import case, distinct, func, select
 from fastapi import HTTPException
 import secrets
 import time
@@ -410,6 +410,45 @@ def answer(sid: str, p: Action, u=Depends(identity), c=Depends(db, scope="functi
         .values(**{k: e[k] for k in ["seconds", "cursor", "questions", "done"]})
     )
     return public_exam(e)
+
+
+@app.get("/api/admin/usage", dependencies=[Depends(admin)])
+def admin_usage(days: int = 7, c=Depends(db, scope="function")):
+    if days not in (1, 7, 30):
+        raise HTTPException(422, "统计周期须为 1、7 或 30 天")
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    end = now.date()
+    start = end - timedelta(days=days - 1)
+    first, last = start.isoformat(), end.isoformat()
+    e = events.c
+    metrics = [
+        func.count(distinct(e.uid)).label("active"),
+        func.count(distinct(case((e.kind == "new", e.wid)))).label("newWords"),
+        func.count(case((e.kind == "new", 1))).label("newRatings"),
+        func.count(case((~e.kind.in_(["new", "exam"]), 1))).label("reviews"),
+        func.count(case((e.kind == "exam", 1))).label("answers"),
+        func.count(case(((e.kind == "exam") & (e.grade == 2), 1))).label("correct"),
+    ]
+    stats = select(*metrics).where(e.day.between(first, last))
+    summary = dict(c.execute(stats).mappings().one())
+    empty = dict.fromkeys(summary, 0)
+    def grouped(column):
+        records = c.execute(stats.add_columns(column.label("key")).group_by(column)).mappings()
+        return {r["key"]: {k: r[k] for k in metrics_keys} for r in records}
+    metrics_keys = tuple(summary)
+    by_day, by_user = grouped(e.day), grouped(e.uid)
+    accounts = []
+    for uid in c.execute(select(users.c.id)).scalars():
+        accounts.append(dict(account=sha256(uid.encode()).hexdigest()[:10], **by_user.get(uid, empty)))
+    accounts.sort(key=lambda x: (-(x["newRatings"] + x["reviews"] + x["answers"]), x["account"]))
+    summary["accounts"] = len(accounts)
+    summary["finished"] = c.scalar(select(func.count()).select_from(exams).where(
+        exams.c.done == 1, exams.c.day.between(first, last)))
+    daily = []
+    for offset in range(days):
+        day = (end - timedelta(days=offset)).isoformat()
+        daily.append(dict(day=day, **by_day.get(day, empty)))
+    return dict(summary=summary, daily=daily, accounts=accounts, updated=now.strftime("%Y-%m-%d %H:%M"))
 
 
 @app.get("/api/admin", dependencies=[Depends(admin)])
