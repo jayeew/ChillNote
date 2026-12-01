@@ -3,7 +3,11 @@ import { onShow, onHide } from "@dcloudio/uni-app";
 import {
   downloadAudio,
   localAudio,
-  saveWords,
+  saveCatalog,
+  cachedCatalog,
+  cacheStudyPlan,
+  offlineOwner,
+  notebook,
   setOwner,
   syncPending,
 } from "./offline";
@@ -50,10 +54,13 @@ function raw(
     }),
   );
 }
-let loginTask: any;
+export const signedOut = ref(!!uni.getStorageSync("signed-out"));
+let authEpoch = 0;
+let loginTask: Promise<string> | null = null;
 async function login() {
   if (!loginTask)
     loginTask = (async () => {
+      const epoch = authEpoch;
       let device = uni.getStorageSync("device"),
         code = "";
       if (!device) {
@@ -69,59 +76,110 @@ async function login() {
       }
       // #endif
       const r = await raw("/login", "POST", { device, code }, "");
+      if (epoch !== authEpoch) throw Error("已退出登录");
       uni.setStorageSync("token", r.token);
       return r.token;
     })().finally(() => (loginTask = null));
   return loginTask;
 }
 export async function api(path: string, method = "GET", data?: any) {
-  let token = uni.getStorageSync("token") || (await login());
+  if (signedOut.value) throw Error("请先登录");
+  const epoch = authEpoch;
+  const token = uni.getStorageSync("token") || (await login());
   try {
     return await raw(path, method, data, token);
   } catch (e: any) {
-    if (e.status !== 401) throw e;
+    if (e.status !== 401 || epoch !== authEpoch || signedOut.value) throw e;
+    const current = uni.getStorageSync("token");
+    if (current && current !== token) return raw(path, method, data, current);
     uni.removeStorageSync("token");
     return raw(path, method, data, await login());
   }
 }
+export async function signOut() {
+  const token = uni.getStorageSync("token");
+  authEpoch++;
+  signedOut.value = true;
+  uni.setStorageSync("signed-out", true);
+  setOwner("");
+  for (const key of ["token", "activeExam", "examIntent"]) uni.removeStorageSync(key);
+  useData().$reset();
+  tab("home");
+  if (token) await raw("/logout", "POST", {}, token).catch(() => {});
+}
+export async function signIn() {
+  await login();
+  uni.removeStorageSync("signed-out");
+  signedOut.value = false;
+  await useData().refresh();
+}
+let catalogRequest: { version: string; promise: Promise<any> } | undefined;
+async function getCatalog(version: string) {
+  const cached = cachedCatalog(version);
+  if (cached) return cached;
+  if (catalogRequest?.version === version) return catalogRequest.promise;
+  const promise = api("/catalog").then(cat => {
+    try { saveCatalog(cat); } catch { toast("手机空间不足，离线词库未更新"); }
+    return cat;
+  }).finally(() => { if (catalogRequest?.promise === promise) catalogRequest = undefined; });
+  catalogRequest = { version, promise };
+  return promise;
+}
+let refreshSequence = 0;
+let latestRefresh: Promise<void> | undefined;
 export const useData = defineStore("learn", {
   state: () => ({
     o: null as any,
     words: [] as any[],
     pairs: [] as any[],
     abbr: [] as any[],
-    catalogTime: 0,
+    catalogVersion: "",
     sources: [] as any[],
     categoryArt: {} as Record<string, string>,
     error: "",
   }),
   actions: {
-    async refresh(force = false) {
+    async refresh() {
+      const request = this.refreshLatest();
+      latestRefresh = request;
+      await request;
+      while (latestRefresh && latestRefresh !== request) {
+        const latest = latestRefresh;
+        await latest;
+        if (latest === latestRefresh) break;
+      }
+    },
+    async refreshLatest() {
+      if (signedOut.value) return;
+      const epoch = authEpoch;
+      const sequence = ++refreshSequence;
+      const current = () => epoch === authEpoch && sequence === refreshSequence && !signedOut.value;
       try {
-        const [o, cat] = await Promise.all([
-          api("/overview"),
-          Date.now() - this.catalogTime > 60000 || force
-            ? api("/catalog")
-            : null,
-        ]);
-        this.o = o;
-        setOwner(o.offlineOwner || "");
-        void syncPending(api);
-        if (cat) {
-          this.catalogTime = Date.now();
+        if (offlineOwner.value && notebook().pending.length) await syncPending(api);
+        let o = await api("/overview");
+        if (!current()) return;
+        const changedOwner = offlineOwner.value !== o.offlineOwner;
+        setOwner(o.offlineOwner);
+        if (changedOwner && notebook().pending.length) {
+          await syncPending(api);
+          o = await api("/overview");
+        }
+        if (!current()) return;
+        if (this.catalogVersion !== o.catalogVersion || !this.words.length) {
+          const cat = await getCatalog(o.catalogVersion);
+          if (!current()) return;
           this.sources = cat.sources;
           this.words = cat.words;
-          try {
-            saveWords(cat.words);
-          } catch {
-            toast("手机空间不足，离线词库未更新");
-          }
           this.pairs = cat.pairs;
           this.abbr = cat.abbr;
           this.categoryArt = cat.categoryArt || {};
+          this.catalogVersion = cat.version;
         }
+        this.o = o;
+        try { cacheStudyPlan(o); } catch { toast("手机空间不足，离线计划未更新"); }
         this.error = "";
       } catch (e: any) {
+        if (!current()) return;
         this.error = e.message;
         toast(e.message);
       }

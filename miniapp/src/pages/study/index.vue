@@ -45,7 +45,7 @@
           <image v-if="reveal" class="machine" mode="aspectFit" :src="pic(w)" />
         </view>
         <MeaningSlider :key="w.id + '-' + (session?.cursor || 0)" :revealed="reveal" @reveal="reveal = true" />
-        <view class="inset">
+        <view class="inset definition" :class="{ concealed: !reveal }">
           <Heading icon="layers" title="专业释义" />
           <view class="detailtext">{{ reveal ? w.note : "*" }}</view>
         </view>
@@ -100,9 +100,9 @@
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onLoad, onShow, onHide } from "@dcloudio/uni-app";
 import {
-  useScreen,
+  useData,
   api,
   guarded,
   back,
@@ -117,7 +117,7 @@ import MeaningSlider from "../../components/MeaningSlider.vue";
 import Ico from "../../components/Ico.vue";
 import Status from "../../components/Status.vue";
 import Encourage from "../../components/Encourage.vue";
-const s = useScreen(),
+const s = useData(),
   session = ref<any>(null),
   id = ref(""),
   kind = ref("new"),
@@ -133,7 +133,7 @@ const w = computed(() =>
 async function init() {
   try {
     failure.value = "";
-    if (!s.o) await s.refresh();
+    await s.refresh();
     if (id.value) {
       if (!s.word(id.value)) throw Error("词条未找到");
     } else session.value = await api("/study", "POST", { kind: kind.value });
@@ -145,8 +145,9 @@ async function init() {
 onLoad((p) => {
   id.value = p?.id || "";
   kind.value = p?.kind || "new";
-  init();
 });
+onShow(init);
+onHide(stopSound);
 const toggle = guarded(() => s.toggle(w.value.id)),
   grade = guarded(async (v: number) => {
     stopSound();
@@ -181,6 +182,14 @@ function writeNote() {
 }
 </script>
 <style scoped>
+.definition.concealed {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  flex-grow: 0;
+}
+.definition.concealed .detailtext { margin: 0; }
+
 .studyprogress {
   width: 42%;
   font-size: 20rpx;

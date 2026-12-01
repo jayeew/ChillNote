@@ -2,6 +2,7 @@ from collections import Counter
 
 from openpyxl import load_workbook
 
+from .learning import touch_catalog
 from .db import ROOT, content, engine, indexes, md, one, put, words
 
 
@@ -39,6 +40,7 @@ def run():
             put(c, words, {"id": wid}, **w)
         for k, arr in [("abbreviations", ab), ("pairs", pairs), ("sources", sources)]:
             put(c, indexes, {"kind": k}, rows=arr)
+        touch_catalog(c)
         if not one(c, content, id="welcome"):
             c.execute(
                 content.insert().values(

@@ -29,6 +29,7 @@
             <text>{{ f.label }}</text>
             <picker
               :range="f.labels"
+              :value="f.values.indexOf(prefs[f.key])"
               @change="prefs[f.key] = f.values[Number($event.detail.value)]"
             >
               <view class="pill">
@@ -284,7 +285,7 @@
   </view>
 </template>
 <script setup lang="ts">
-import { setOwner } from "../../offline";
+import { signOut } from "../../service";
 import { ref, computed, watch } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import {
@@ -363,14 +364,7 @@ function logout() {
     title: "退出登录？",
     content: "已保存的学习记录会保留。",
     success: guarded(async (r: any) => {
-      if (r.confirm) {
-        await api("/logout", "POST");
-        setOwner("");
-        uni.removeStorageSync("token");
-        uni.removeStorageSync("activeExam");
-        s.$reset();
-        tab("home");
-      }
+      if (r.confirm) await signOut();
     }),
   });
 }
@@ -565,7 +559,7 @@ function detail(a: any) {
   if (a.wid) go("study", { id: a.wid });
 }
 function history(id: string) {
-  uni.setStorageSync("activeExam", id);
+  uni.setStorageSync("examIntent", { mode: "history", id });
   tab("exam");
 }
 const save = guarded(async () => {

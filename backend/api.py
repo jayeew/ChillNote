@@ -35,7 +35,11 @@ from .db import (
     words,
     wrong,
 )
+from . import learning
 from .learning import (
+    classify_offline_study,
+    catalog_version,
+    touch_catalog,
     grade_question,
     make_exam,
     media,
@@ -168,11 +172,13 @@ def home(u=Depends(identity), c=Depends(db, scope="function")):
 
 @app.get("/api/catalog")
 def catalog(u=Depends(identity), c=Depends(db, scope="function")):
+    version = catalog_version(c)
     items = rows(c, words)
     pictures = mapping("equipment")
     for w in items:
         w["picture"] = w["picture"] or pictures.get(w["id"], "")
     return {
+        "version": version,
         "words": items,
         "categoryArt": mapping("categories"),
         "sources": (one(c, indexes, kind="sources") or {"rows": []})["rows"],
@@ -213,7 +219,7 @@ def sync_offline(
     owner = sha256(u.encode()).hexdigest()
     if owner != batch.owner:
         raise HTTPException(409, "请切换回保存离线记录的账号")
-    for action in batch.actions:
+    for action in sorted(batch.actions, key=lambda a: (a.at, a.id)):
         sid = sha256((owner + ":" + action.id).encode()).hexdigest()[:40]
         eid = sid + "-0"
         if one(c, events, uid=u, id=eid):
@@ -228,8 +234,21 @@ def sync_offline(
             .date()
             .isoformat()
         )
+        at = min(action.at, int(when * 1000 + 0.5))
         if action.kind == "study":
-            record(c, u, w["id"], action.grade, eid, "new", day=day)
+            if day == learning.today(c):
+                learning.plan(c, u, day)
+            record(
+                c,
+                u,
+                w["id"],
+                action.grade,
+                eid,
+                "new",
+                day=day,
+                at=at,
+                source="offline",
+            )
         else:
             q = dict(
                 wid=w["id"],
@@ -244,18 +263,9 @@ def sync_offline(
                 audio="",
                 picture="",
             )
-            exam = dict(
-                id=sid,
-                uid=u,
-                day=day,
-                mode="offline",
-                questions=[q],
-                cursor=0,
-                seconds=0,
-                done=1,
-            )
-            grade_question(c, u, exam, 0, day=day)
-            c.execute(exams.insert().values(**exam))
+            practice = dict(id=sid, mode="offline", questions=[q])
+            grade_question(c, u, practice, 0, day=day, at=at)
+        classify_offline_study(c, u, w["id"])
     return {"accepted": [a.id for a in batch.actions]}
 
 
@@ -402,12 +412,28 @@ def answer(sid: str, p: Action, u=Depends(identity), c=Depends(db, scope="functi
         for i in range(len(e["questions"])):
             grade_question(c, u, e, i)
         e["done"] = 1
+        e["finished_day"] = learning.today(c)
+        e["question_count"] = len(e["questions"])
+        e["correct_count"] = sum(q["correct"] is True for q in e["questions"])
     e["seconds"] = max(e["seconds"], p.seconds)
     e["cursor"] = p.index
     c.execute(
         exams.update()
         .filter_by(id=sid)
-        .values(**{k: e[k] for k in ["seconds", "cursor", "questions", "done"]})
+        .values(
+            **{
+                k: e[k]
+                for k in [
+                    "seconds",
+                    "cursor",
+                    "questions",
+                    "done",
+                    "finished_day",
+                    "question_count",
+                    "correct_count",
+                ]
+            }
+        )
     )
     return public_exam(e)
 
@@ -425,30 +451,71 @@ def admin_usage(days: int = 7, c=Depends(db, scope="function")):
         func.count(distinct(e.uid)).label("active"),
         func.count(distinct(case((e.kind == "new", e.wid)))).label("newWords"),
         func.count(case((e.kind == "new", 1))).label("newRatings"),
-        func.count(case((~e.kind.in_(["new", "exam"]), 1))).label("reviews"),
-        func.count(case((e.kind == "exam", 1))).label("answers"),
-        func.count(case(((e.kind == "exam") & (e.grade == 2), 1))).label("correct"),
+        func.count(case((~e.kind.in_(["new", "exam", "spelling"]), 1))).label(
+            "reviews"
+        ),
+        func.count(case((e.kind == "spelling", 1))).label("spelling"),
+        func.count(case((e.kind.in_(("exam", "spelling")), 1))).label("answers"),
+        func.count(case((e.kind.in_(("exam", "spelling")) & (e.grade == 2), 1))).label(
+            "correct"
+        ),
     ]
     stats = select(*metrics).where(e.day.between(first, last))
     summary = dict(c.execute(stats).mappings().one())
     empty = dict.fromkeys(summary, 0)
+
     def grouped(column):
-        records = c.execute(stats.add_columns(column.label("key")).group_by(column)).mappings()
+        records = c.execute(
+            stats.add_columns(column.label("key")).group_by(column)
+        ).mappings()
         return {r["key"]: {k: r[k] for k in metrics_keys} for r in records}
+
     metrics_keys = tuple(summary)
     by_day, by_user = grouped(e.day), grouped(e.uid)
+    finishes = c.execute(
+        select(exams.c.uid, exams.c.finished_day, func.count())
+        .where(
+            exams.c.done == 1,
+            exams.c.mode != "offline",
+            exams.c.finished_day.between(first, last),
+        )
+        .group_by(exams.c.uid, exams.c.finished_day)
+    ).all()
+    active_pairs = set(
+        c.execute(select(e.uid, e.day).where(e.day.between(first, last)).distinct())
+    )
+    for uid, day, count in finishes:
+        active_pairs.add((uid, day))
+        for group, key in ((by_day, day), (by_user, uid)):
+            bucket = group.setdefault(key, dict(empty))
+            bucket["finished"] = bucket.get("finished", 0) + count
+    summary["active"] = len({uid for uid, _ in active_pairs})
+    summary["finished"] = sum(count for _, _, count in finishes)
+    empty["finished"] = 0
     accounts = []
     for uid in c.execute(select(users.c.id)).scalars():
-        accounts.append(dict(account=sha256(uid.encode()).hexdigest()[:10], **by_user.get(uid, empty)))
-    accounts.sort(key=lambda x: (-(x["newRatings"] + x["reviews"] + x["answers"]), x["account"]))
+        accounts.append(
+            dict(
+                account=sha256(uid.encode()).hexdigest()[:10],
+                **(empty | by_user.get(uid, {})),
+            )
+        )
+    accounts.sort(
+        key=lambda x: (-(x["newRatings"] + x["reviews"] + x["answers"]), x["account"])
+    )
     summary["accounts"] = len(accounts)
-    summary["finished"] = c.scalar(select(func.count()).select_from(exams).where(
-        exams.c.done == 1, exams.c.day.between(first, last)))
     daily = []
     for offset in range(days):
         day = (end - timedelta(days=offset)).isoformat()
-        daily.append(dict(day=day, **by_day.get(day, empty)))
-    return dict(summary=summary, daily=daily, accounts=accounts, updated=now.strftime("%Y-%m-%d %H:%M"))
+        bucket = empty | by_day.get(day, {})
+        bucket["active"] = sum(d == day for _, d in active_pairs)
+        daily.append(dict(day=day, **bucket))
+    return dict(
+        summary=summary,
+        daily=daily,
+        accounts=accounts,
+        updated=now.strftime("%Y-%m-%d %H:%M"),
+    )
 
 
 @app.get("/api/admin", dependencies=[Depends(admin)])
@@ -481,6 +548,7 @@ class Edit(BaseModel):
 def edit(wid: str, p: Edit, c=Depends(db, scope="function")):
     ensure_word(c, wid)
     c.execute(words.update().filter_by(id=wid).values(**p.model_dump()))
+    touch_catalog(c)
     return True
 
 
@@ -522,6 +590,21 @@ def message(cid: str, p: Message, c=Depends(db, scope="function")):
 @app.post("/api/redeem/{cid}")
 def redeem(cid: str, u=Depends(identity), c=Depends(db, scope="function")):
     r = one(c, rewards, uid=u, item=cid)
+    rule = one(c, rules, item=cid)
+    if r and not r["redeemed"] and rule and rule["trigger"] == "perfect":
+        eligible = c.scalar(
+            select(exams.c.id)
+            .where(
+                exams.c.uid == u,
+                exams.c.done == 1,
+                exams.c.mode != "offline",
+                exams.c.question_count > 0,
+                exams.c.question_count == exams.c.correct_count,
+            )
+            .limit(1)
+        )
+        if not eligible:
+            raise HTTPException(400, "完成一次满分测验即可解锁")
     if not r or one(c, content, id=cid)["kind"] != "reward":
         raise HTTPException(400, "奖励尚未解锁")
     c.execute(
@@ -587,13 +670,15 @@ def retry_original(wid: str, u=Depends(identity), c=Depends(db, scope="function"
     if not item:
         raise HTTPException(404, "没有历史错题")
     q = dict(item["history"][-1], answer=None, correct=None)
-    q.pop("day", None)
+    for key in ("day", "at", "event"):
+        q.pop(key, None)
     e = dict(
         id=uuid4().hex,
         uid=u,
         day=today(c),
         mode="wrong",
         questions=[q],
+        question_count=1,
         cursor=0,
         seconds=0,
         done=0,
@@ -665,6 +750,7 @@ def edit_index(
         ensure_word(c, wid.strip())
     arr[p.position] = p.values
     c.execute(indexes.update().filter_by(kind=kind).values(rows=arr))
+    touch_catalog(c)
     return True
 
 

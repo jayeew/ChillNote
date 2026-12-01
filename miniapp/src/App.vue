@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onHide, onShow, onLaunch } from "@dcloudio/uni-app";
-import { stopSound, api } from "./service";
-import { syncPending } from "./offline";
-const flush = () => {
-  void syncPending(api);
+import { stopSound, api, signedOut, useData } from "./service";
+import { syncPending, notebook, offlineOwner } from "./offline";
+const flush = async () => {
+  if (signedOut.value || !offlineOwner.value || !notebook().pending.length) return;
+  await syncPending(api);
+  if (!signedOut.value && !notebook().pending.length) await useData().refresh();
 };
 let retry: ReturnType<typeof setInterval>;
 onShow(() => {

@@ -27,9 +27,12 @@
           >拼写练习</view
         >
       </view>
-      <view class="muted spaced"
-        >第 {{ position + 1 }} / {{ words.length }} 词</view
-      >
+      <view v-if="!word" class="inset">
+        <view class="sectiontitle">今日离线计划已完成</view>
+        <view class="ghost spaced" @tap="free = true">继续自由学习</view>
+      </view>
+      <template v-else>
+      <view class="muted spaced">{{ planned ? "今日计划" : "随身词库" }} · 第 {{ position + 1 }} / {{ planned ? plan.ids.length : words.length }} 词</view>
       <view class="term">{{
         mode === "study" ? word.term : word.meaning
       }}</view>
@@ -68,6 +71,7 @@
         >
         <view v-else class="primary spaced" @tap="submit">确认答案</view>
       </template>
+      </template>
     </view>
     <view class="card">
       <view class="sectiontitle">离线发音包</view>
@@ -86,15 +90,16 @@
   </view>
 </template>
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import MeaningSlider from "../../components/MeaningSlider.vue";
-import { onLoad, onShow } from "@dcloudio/uni-app";
+import { onLoad, onShow, onHide, onUnload } from "@dcloudio/uni-app";
 import { api, downloadVoices, play, toast } from "../../service";
 import {
   offlineOwner as owner,
   revision,
   notebook,
   loadWords,
+  rollStudyPlan,
   remember,
   localAudio,
   pauseDownload,
@@ -107,6 +112,7 @@ type Mode = "study" | "spelling";
 const words = ref<ReturnType<typeof loadWords>>([]),
   mode = ref<Mode>("study"),
   shown = ref(false),
+  free = ref(false),
   answer = ref(""),
   feedback = ref(""),
   last = ref(-1);
@@ -115,19 +121,28 @@ const book = computed(() => {
   return notebook(owner.value);
 });
 const pending = computed(() => book.value.pending.length);
-const position = computed(
-  () =>
+const plan = computed(() => book.value.plan);
+const planned = computed(() => mode.value === "study" && !!plan.value && !free.value);
+const nextId = computed(() => plan.value?.ids.find(id => !plan.value!.done.includes(id)));
+const position = computed(() => planned.value ? plan.value!.ids.indexOf(nextId.value || "") :
     (last.value >= 0 ? last.value : book.value[mode.value]) %
     (words.value.length || 1),
 );
-const word = computed(() => words.value[position.value]);
+const word = computed(() => planned.value ? words.value.find(w => w.id === nextId.value) : words.value[position.value]);
+watch(() => word.value?.id, () => { shown.value = false; });
 onLoad((p) => {
   if (p?.mode === "spelling") mode.value = "spelling";
 });
+let dayTimer: ReturnType<typeof setInterval>;
 onShow(() => {
+  clearInterval(dayTimer);
+  dayTimer = setInterval(() => rollStudyPlan(words.value), 30000);
   words.value = loadWords();
+  rollStudyPlan(words.value);
   sync();
 });
+onHide(() => clearInterval(dayTimer));
+onUnload(() => clearInterval(dayTimer));
 function sync() {
   void syncPending(api);
 }
@@ -139,6 +154,7 @@ function next() {
 }
 function switchMode(v: Mode) {
   mode.value = v;
+  free.value = false;
   next();
 }
 function rate(grade: number) {
@@ -162,6 +178,7 @@ function submit() {
       kind: "spelling",
       wid: word.value.id,
       answer: answer.value.trim(),
+      grade: normalize(answer.value) === normalize(term) ? 2 : 0,
     });
   } catch {
     toast("记录未保存，请检查手机空间");

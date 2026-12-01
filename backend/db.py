@@ -4,8 +4,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Column,
     Integer,
+    Index,
     MetaData,
     String,
     Table,
@@ -99,6 +101,15 @@ events = Table(
     col("day"),
     col("kind"),
     col("grade", Integer),
+    col("occurred_at", BigInteger, 0),
+    col("source", String(12), "online"),
+)
+Index(
+    "ix_learning_word_timeline",
+    events.c.uid,
+    events.c.wid,
+    events.c.day,
+    events.c.occurred_at,
 )
 exams = Table(
     "exams",
@@ -111,6 +122,9 @@ exams = Table(
     col("cursor", Integer),
     col("seconds", Integer),
     col("done", Integer),
+    col("finished_day"),
+    col("correct_count", Integer),
+    col("question_count", Integer),
 )
 wrong = Table(
     "wrong_items",

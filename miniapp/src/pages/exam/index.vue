@@ -18,31 +18,34 @@
         />
         <view v-if="setup" class="inset stack">
           <view class="sectiontitle">{{ labels[mode] }}</view>
+          <view v-if="mode === 'week'" class="muted">本周已学词 · 混合题型 · {{ Math.min(30, s.o.weekly) }} 题</view>
+          <template v-else>
           <view>词汇范围</view>
           <picker
-            :range="scopes"
+            :range="scopes" :value="scopeAt"
             @change="scopeAt = Number($event.detail.value)"
           >
             <view class="field">{{ scopes[scopeAt] }} ﹀</view>
           </picker>
           <view>专题</view>
           <picker
-            :range="categories"
+            :range="categories" :value="categoryAt"
             @change="categoryAt = Number($event.detail.value)"
           >
             <view class="field">{{ categories[categoryAt] }} ﹀</view>
           </picker>
           <view>题型</view>
-          <picker :range="types" @change="typeAt = Number($event.detail.value)">
+          <picker :range="types" :value="typeAt" @change="typeAt = Number($event.detail.value)">
             <view class="field">{{ types[typeAt] }} ﹀</view>
           </picker>
           <view>题量</view>
           <picker
-            :range="[5, 10, 20, 30, 50]"
-            @change="count = [5, 10, 20, 30, 50][Number($event.detail.value)]"
+            :range="counts" :value="counts.indexOf(count)"
+            @change="count = counts[Number($event.detail.value)]"
           >
             <view class="field">{{ count }} 题 ﹀</view>
           </picker>
+          </template>
           <view class="actions">
             <view class="ghost" @tap="setup = false">返回</view>
             <view class="primary" @tap="start(mode)">开始考试</view>
@@ -56,9 +59,9 @@
           />
           <view class="sectiontitle">今日专业词汇检测</view>
           <view class="muted spaced">
-            最多 10 道已学词题 · 即时反馈 · 自动收录错词
+            {{ s.o.total ? "今日可考 " + s.o.left.quiz + " 题" : "先学习一个新词，即可参加小考" }}
           </view>
-          <view class="primary" @tap="start('daily')">▶　开始每日小考</view>
+          <view v-if="s.o.total" class="primary" @tap="start('daily')">{{ s.o.dailyExam ? "打开今日小考" : "▶　开始每日小考" }}</view>
           <view
             v-if="!s.o.total"
             class="back"
@@ -209,7 +212,8 @@
 import { ref, computed, watch } from "vue";
 import { onShow, onHide, onUnload } from "@dcloudio/uni-app";
 import {
-  useScreen,
+  useData,
+  signedOut,
   go,
   api,
   asset,
@@ -223,7 +227,8 @@ import Hero from "../../components/Hero.vue";
 import Heading from "../../components/Heading.vue";
 import Ico from "../../components/Ico.vue";
 import Status from "../../components/Status.vue";
-const s = useScreen(),
+const s = useData(),
+  counts = [5, 10, 20, 30, 50],
   e = ref<any>(null),
   setup = ref(false),
   mode = ref("daily"),
@@ -292,7 +297,8 @@ function tick() {
 function persist(x: any) {
   e.value = x;
   seconds.value = Math.max(seconds.value, x.seconds);
-  uni.setStorageSync("activeExam", x.id);
+  if (x.done) uni.removeStorageSync("activeExam");
+  else uni.setStorageSync("activeExam", x.id);
 }
 const start = guarded(async (k: string) => {
   const x = await api("/exams", "POST", {
@@ -381,14 +387,24 @@ function change(k: string) {
 const toggle = guarded((id: string) => s.toggle(id));
 onShow(
   guarded(async () => {
+    if (signedOut.value) { reset(); return; }
     const intent = uni.getStorageSync("examIntent");
     uni.removeStorageSync("examIntent");
-    const id = uni.getStorageSync("activeExam");
-    if (id) {
+    await s.refresh();
+    if (!s.o || signedOut.value) return;
+    let id = uni.getStorageSync("activeExam");
+    if (intent?.mode === "history") id = intent.id;
+    if (intent?.mode === "daily") id = s.o.dailyExam;
+    if (!id) reset();
+    else {
       try {
         const x = await api("/exams/" + id);
-        seconds.value = x.seconds;
-        persist(x);
+        if (intent?.mode !== "history" && x.mode === "daily" && x.day !== s.o.day) reset();
+        else {
+          seconds.value = x.seconds;
+          persist(x);
+          setup.value = false;
+        }
       } catch (err: any) {
         if (err.status !== 404) throw err;
         reset();
@@ -397,13 +413,8 @@ onShow(
     if (intent?.mode === "wrong") await start("wrong");
     if (intent?.mode === "custom") {
       mode.value = "custom";
-      scopeAt.value = ["all", "learned", "favorite", "wrong"].indexOf(
-        intent.scope,
-      );
+      scopeAt.value = Math.max(0, ["all", "learned", "favorite", "wrong"].indexOf(intent.scope));
       setup.value = true;
-    }
-    if (intent?.mode === "daily" && e.value?.mode !== "daily") {
-      reset();
     }
     tick();
   }),

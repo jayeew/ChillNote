@@ -4,12 +4,12 @@
       type="home"
       :title="(o?.settings.name || '梦聪') + '，今天也要加油呀！'"
 
-      :action="allDone ? '继续自由学习' : '开启今日学习'"
+      :action="signedOut ? '登录并继续学习' : allDone ? '继续自由学习' : '开启今日学习'"
       @start="start"
     />
     <view class="body">
       <Status />
-      <view class="card between" @tap="go('offline')"
+      <view v-if="!signedOut" class="card between" @tap="go('offline')"
         ><text>离线学习与练习</text><text class="green">发音缓存 ›</text></view
       >
       <template v-if="o">
@@ -29,8 +29,8 @@
               <Ico :n="t[2]" :size="53" />
               <view>{{ t[1] }}</view>
               <view class="count">
-                {{ o.left[t[0]] }}
-                <text>{{ i === 3 ? "题" : "个" }}</text>
+                {{ i === 3 && o.quizAwaitingSubmit ? "待交卷" : o.left[t[0]] }}
+                <text v-if="i !== 3 || !o.quizAwaitingSubmit">{{ i === 3 ? "题" : "个" }}</text>
                 <text class="chev">›</text>
               </view>
             </view>
@@ -71,7 +71,7 @@
 </template>
 <script setup lang="ts">
 import { computed } from "vue";
-import { useScreen, go, exam, tab, pct } from "../../service";
+import { useScreen, go, exam, tab, pct, signedOut, signIn, guarded } from "../../service";
 import Hero from "../../components/Hero.vue";
 import Heading from "../../components/Heading.vue";
 import Ico from "../../components/Ico.vue";
@@ -93,18 +93,21 @@ const stats = computed(() => [
   ["今日正确率", pct(o.value.todayAccuracy), "ring"],
 ]);
 const allDone = computed(
-  () => o.value && tasks.every((t) => !o.value.left[t[0]]),
+  () => o.value && !o.value.quizAwaitingSubmit && tasks.every((t) => !o.value.left[t[0]]),
 );
 function open(kind: string) {
   if (kind === "quiz") exam();
   else if (kind === "wrong") exam("wrong", "wrong");
   else go("study", { kind });
 }
+const enter = guarded(signIn);
 function start() {
+  if (signedOut.value) return enter();
   if (s.error) return go("offline");
   if (o.value) {
     const t = tasks.find((t) => o.value.left[t[0]]);
     if (t) open(t[0]);
+    else if (o.value.quizAwaitingSubmit) exam();
     else tab("library");
   }
 }

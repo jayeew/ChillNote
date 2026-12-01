@@ -19,7 +19,9 @@
         <el-table-column prop="newWords" label="新词（去重）" min-width="115" />
         <el-table-column prop="newRatings" label="新词反馈" />
         <el-table-column prop="reviews" label="复习次数" />
+        <el-table-column prop="finished" label="已交卷" />
         <el-table-column prop="answers" label="答题数" />
+        <el-table-column prop="spelling" label="其中离线拼写" min-width="120" />
         <el-table-column prop="correct" label="答对数" />
         <el-table-column label="正确率"><template #default="{row}">{{ accuracy(row) }}</template></el-table-column>
       </el-table>
@@ -32,7 +34,7 @@ const props=defineProps<{request:(path:string)=>Promise<any>}>();
 const days=ref(7), report=ref<any>(null), busy=ref(false), error=ref("");
 const sections=[{key:"daily",title:"每日趋势",first:"day",label:"学习日"},{key:"accounts",title:"账号明细",first:"account",label:"匿名账号编号"}];
 const accuracy=(r:any)=>r.answers?(100*r.correct/r.answers).toFixed(1)+"%":"—";
-const totals=computed(()=>{const s=report.value.summary;return [["累计登录账号",s.accounts],["期间活跃账号",s.active],["已完成测验",s.finished],["答题正确率",accuracy(s)]];});
+const totals=computed(()=>{const s=report.value.summary;return [["累计登录账号",s.accounts],["期间活跃账号",s.active],["已交卷测验",s.finished],["离线拼写题",s.spelling],["答题正确率",accuracy(s)]];});
 let sequence=0;
 async function load(){
   const current=++sequence;
